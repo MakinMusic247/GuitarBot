@@ -17,6 +17,7 @@ lv_obj_t * button;
 lv_obj_t * lv_create_button(lv_obj_t * parent);
 static void file_clicked_event_handler(lv_event_t * e);
 static void menu_event_cb(lv_event_t * e);
+static void scroll_tab_cb();
 
 
 /// @brief Get the files from the SD card
@@ -81,6 +82,20 @@ lv_obj_t *_lv_tablature_view_create(lv_obj_t * parent)
 }
 
 
+// static
+
+
+/*************************************************************************************/
+// Event handlers and callbacks
+
+
+/// @brief callback to scroll the live tab
+static void scroll_tab_cb()
+{
+    // if(tab)
+}
+
+
 static void file_clicked_event_handler(lv_event_t * e)
 {
     ESP_LOGI(TAB_UI_TAG, "Sd card file clicked"); 
@@ -107,8 +122,12 @@ static void btn_play_event_handler(lv_event_t * e)
         LV_LOG_USER("Toggled");
         if(!tab_playing()){
           if(setup_complete()){
-            test_play();
+            // test_play();
+            guitar_tab_play(); // Play the guitar tab
+
           }
+        } else{
+            guitar_tab_stop(); // Stop the guitar tab
         }
     }
 }
@@ -134,6 +153,9 @@ static void menu_event_cb(lv_event_t * e)
     }
 }
 
+
+/*************************************************************************************/
+// Create controls
 
 lv_obj_t * lv_create_button(lv_obj_t * parent)
 {

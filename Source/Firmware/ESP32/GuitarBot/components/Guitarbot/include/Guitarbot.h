@@ -55,6 +55,11 @@
 
 #define STRING_FRET_VALUE_NULL          255 // If string or fret is set to 255 (max value of uint8_t), consider it NULL
 
+/* Tab display constants */
+#define DISPLAY_TAB_STRINGS     6 // number of strings (label rows) to display
+#define DISPLAY_TAB_BEATS       8 // number of beats (label columns) to display
+#define DISPLAY_TAB_CELL        3 // 3 characters make up a cell '-x-'
+#define DISPLAY_TAB_COLS        (DISPLAY_TAB_BEATS * DISPLAY_TAB_CELL) // total number of columns (beats * cells)
 
 typedef enum { ARM_TOP = 0, ARM_BOTTOM = 1 } servo_direction_t;
 
@@ -88,9 +93,10 @@ typedef struct {
 } note_t;
 
 typedef struct {
-    uint16_t num;   // beat number
-    note_t *notes;  // An array of notes
-    size_t n_notes; // number of notes in this beat
+    uint16_t num;       // beat number
+    note_t *notes;      // An array of notes
+    size_t n_notes;     // number of notes in this beat
+    uint16_t measure;   // measure number
 } beat_t;
 
 
@@ -102,15 +108,24 @@ typedef struct {
 } guitar_tab_t;
 
 
+extern guitar_tab_t *tab; // the current guitar tab
+
 static const char *STRING_NAMES[6] = {"E", "A", "D", "G", "B", "e"};
-
-
+static char tab_display[DISPLAY_TAB_STRINGS][DISPLAY_TAB_COLS + 1]; // string to display live guitar tab
 
 /// @brief Play a note on the guitar given a string and fret
 /// @param string 
 /// @param fret 
 /// @return 
 esp_err_t play_note(uint8_t string, uint8_t fret);
+
+/// @brief play the currently selected guitar tab
+/// @return 
+esp_err_t guitar_tab_play();
+
+/// @brief stop the guitar tab
+/// @return 
+esp_err_t guitar_tab_stop();
 
 /// @brief Initialize the GuitarBot, assigning servo motors to guitar strings and frets
 /// @param servos 
@@ -127,6 +142,12 @@ esp_err_t read_tab(const char *file_path);
 esp_err_t test_play();
 
 esp_err_t reset_string(uint8_t string, uint8_t fret);
+
+
+esp_err_t print_tab();
+void clear_tab(void);
+esp_err_t write_tab_beat(int col, const beat_t *beat);
+esp_err_t scroll_tab(const beat_t *beat);
 
 bool tab_playing();
 bool setup_complete();

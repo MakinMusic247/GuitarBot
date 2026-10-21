@@ -23,42 +23,10 @@ TaskHandle_t xHandle = NULL;
 
 
 
-/// @brief Task to play each beat, run every x = bpm/60 seconds
-/// @param pvParameters 
-void play_song_task(void * pvParameters)
-{
-    uint16_t beat = 0; // Start at beat zero
-
-    TickType_t xLastWakeTime = xTaskGetTickCount(); // Initialize the last wake time with the current tick count
-    const TickType_t xFrequency = pdMS_TO_TICKS(1000); // Convert 1 second (1000 ms) into FreeRTOS ticks
-
-    while (1) {
-        // Wait for the next cycle (exactly 1 second from the last wake time)
-        vTaskDelayUntil(&xLastWakeTime, xFrequency);
-
-        // Your code here runs every 1 second
-        ESP_LOGI(MAIN_TAG, "Playing beat %u", beat);
-
-        if(beat % 2 == 0) {
-            servo_set_angle(&servos[0], 45);
-            servo_set_angle(&servos[1], 135);
-            servo_set_angle(&servos[2], 45);
-            ESP_LOGI(MAIN_TAG, "Servos set to 90");
-        }
-        else {
-            servo_set_angle(&servos[0], 135);
-            servo_set_angle(&servos[1], 45);
-            servo_set_angle(&servos[2], 135);
-            ESP_LOGI(MAIN_TAG, "Servos set to 180");
-        }
-
-        beat++;
-    }
-}
-
-
 SemaphoreHandle_t lvgl_mutex;
 
+/// @brief Main task for the LVGL/Waveshare display 
+/// @param arg 
 void lvgl_task(void *arg)
 {
     while (1) {
@@ -70,7 +38,8 @@ void lvgl_task(void *arg)
 }
 
 
-
+/// @brief Initialize the Waveshare LCD and peripherals
+/// @param  
 void Waveshare_Driver_Init(void)
 {
     Flash_Searching(); // SD card
@@ -78,7 +47,8 @@ void Waveshare_Driver_Init(void)
 
 
 
-
+/// @brief Main setup function - initialize i2c devices and servos
+/// @return 
 esp_err_t setup()
 {
     esp_err_t err;
@@ -158,6 +128,8 @@ esp_err_t setup()
 }
 
 
+/// @brief Setup the UI
+/// @return 
 esp_err_t setupUI()
 {
     Waveshare_Driver_Init();
@@ -173,6 +145,8 @@ esp_err_t setupUI()
 }
 
 
+/// @brief Task for setting up UI - ensures that doesn't block other setup tasks
+/// @param arg 
 void setup_ui_task(void *arg)
 {
     esp_err_t err = setupUI();
@@ -192,35 +166,12 @@ void app_main(void)
     // Setup the servos
     err = setup();
     if(err != ESP_OK) ESP_LOGE(MAIN_TAG, "Setup failed: %s", esp_err_to_name(err));
-    
-    
-    // err = setupUI();
+
     xTaskCreatePinnedToCore(setup_ui_task, "setup_ui_task", 8192, NULL, 5, NULL, 1); // setup the UI - pin to core 1
-    // xTaskCreatePinnedToCore(lvgl_task, "lvgl_task", 8192, NULL, 5, NULL, 1); // create main UI task - pin to core 1
-
-    
-
-    // Create the task to play the song
-    // xTaskCreate(&play_song_task, "play_song_task", 4096, NULL, 5, NULL);
-    // xTaskCreatePinnedToCore(&play_song_task, "play_song_task", 4096, NULL, 6, NULL, 0);
-
 
     while(1)
     {
         vTaskDelay(pdMS_TO_TICKS(100));
-
-        // The task running lv_timer_handler should have lower priority than that running `lv_tick_inc`
-        // lv_timer_handler();
-
-        // for(int i=0; i < N_SERVOS; i++){
-        //     vTaskDelay(pdMS_TO_TICKS(1000));
-        //     servo_set_angle(&servos[i], 0);
-        //     vTaskDelay(pdMS_TO_TICKS(1000));
-        //     servo_set_angle(&servos[i], 90);
-        //     vTaskDelay(pdMS_TO_TICKS(1000));
-        //     servo_set_angle(&servos[i], 180);
-        //     vTaskDelay(pdMS_TO_TICKS(1000));
-        // }
     }
 
     

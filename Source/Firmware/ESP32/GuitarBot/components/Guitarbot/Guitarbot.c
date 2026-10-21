@@ -10,6 +10,8 @@ static guitar_bridge_servo_t *bridge_servos = NULL;
 
 guitar_tab_t *tab; // the current guitar tab
 
+TaskHandle_t play_song_task_handle = NULL; // handler for the guitar play task
+
 char str_val[64];
 int int_val = 0;
 
@@ -98,6 +100,12 @@ static esp_err_t lookup_servo(uint8_t string, uint8_t fret, guitar_fret_servo_t 
 esp_err_t play_note(uint8_t string, uint8_t fret)
 {
     ESP_LOGI(GB_TAG, "Playing note\nstring %u, fret %u", string, fret);
+
+    // Check valid fret/string values - 255 = skip
+    if(fret > 254 || string > 254){
+        ESP_LOGI(GB_TAG, "Skip note");
+        return ESP_OK;
+    }
 
     // Find matching servo
     guitar_fret_servo_t fret_servo = {0};
@@ -228,8 +236,183 @@ esp_err_t reset_string(uint8_t string, uint8_t fret_offset){
     }
 
     return ESP_OK;
-    
 }
+
+
+/// @brief Reset all strings to default position
+/// @return 
+esp_err_t reset_all_strings()
+{
+    for(uint8_t s = 0; s < 6; s++){
+        reset_string(s, 0);
+    }
+
+    return ESP_OK;
+}
+
+
+/// @brief Task to play each beat, run every x = bpm/60 seconds
+/// @param pvParameters 
+void play_song_task(void * pvParameters)
+{
+    if(!tab){
+        ESP_LOGE(GB_TAG, "Error reading json tab property");
+        return;
+    }
+
+    isTabPlaying = true;
+
+    // Get the beat length (in millseconds)
+    float beat_length = bpm_to_ms(tab->tempo);
+    ESP_LOGI(GB_TAG, "Beat period = %f", beat_length);
+    TickType_t xLastWakeTime = xTaskGetTickCount(); // Initialize the last wake time with the current tick count
+    const TickType_t xFrequency = pdMS_TO_TICKS(beat_length); // Convert 1 second (1000 ms) into FreeRTOS ticks
+
+    // Loop through each beat
+    for(int b = 0; b < tab->n_beats && isTabPlaying; b++) {
+        ESP_LOGI(GB_TAG, "Beat %d/%d", b, tab->n_beats);
+
+        // Play the beats
+        beat_t *beat = &tab->beats[b];
+        if(beat != NULL && beat->notes != NULL){
+            play_note(tab->beats[b].notes[0].string, tab->beats[b].notes[0].fret);
+        }
+        
+
+        // Wait for the next cycle (exactly beat_length ms from the last wake time)
+        vTaskDelayUntil(&xLastWakeTime, xFrequency);
+    }
+
+    guitar_tab_stop(); // Finish the tab
+}
+
+
+/// @brief Play the current guitar tab
+/// @return 
+esp_err_t guitar_tab_play()
+{
+    ESP_LOGI(GB_TAG, "Playing guitar tab...\n");
+
+    // Ensure tab is loaded
+    if(!tab){
+        ESP_LOGE(GB_TAG, "Error reading json tab property");
+        return ESP_ERR_NOT_FOUND;
+    }
+
+    ESP_LOGI(GB_TAG, "%s\n", tab->name);
+
+    // Create the task
+    xTaskCreatePinnedToCore(&play_song_task, "play_song_task", 4096, NULL, 6, &play_song_task_handle, 0);
+
+    return ESP_OK;
+}
+
+
+esp_err_t guitar_tab_stop()
+{
+    ESP_LOGI(GB_TAG, "Stopping song...\n");
+    vTaskDelete(play_song_task_handle); // delete the play task
+    reset_all_strings();
+    isTabPlaying = false;
+    return ESP_OK;
+}
+
+
+
+/****************************************************************************************************/
+
+
+/// @brief Convert a guitar_tab_t struct into a ascii string guitar tab for display 
+/// Output structure example:
+/// -1--0--0--0--0--0-\n
+/// -0--1--0--0--0--0-\n
+/// -0--0--1--0--0--0-\n
+/// -0--0--0--1--0--0-\n
+/// -0--0--0--0--1--0-\n
+/// -0--0--0--0--0--1-\0
+/// @param tab the guitar tab to convert
+/// @param out_str output string
+/// @param start_idx start index to print the tab
+/// @param end_idx end index
+/// @return 
+esp_err_t print_tab()
+{
+    ESP_LOGI(GB_TAG, "Printing tab...");
+
+    clear_tab();
+
+    return ESP_OK;
+}
+
+
+
+/// @brief Clear the tab string
+/// @param  
+void clear_tab(void)
+{
+    // Loop through each string in the tab_display array and set all beats to '-' (empty note character)
+    for(int i = 0; i <  DISPLAY_TAB_STRINGS; i++){
+        memset(tab_display[i], '-', DISPLAY_TAB_COLS + 1); // set all the characters of the current string to empty
+        // Set the last char to either \n or \0 terminator
+        if(i == DISPLAY_TAB_STRINGS - 1) tab_display[i][DISPLAY_TAB_COLS] = '\0'; // string terminator
+        else tab_display[i][DISPLAY_TAB_COLS] = '\n'; // newline terminator
+    }
+}
+
+
+/// @brief Add a beat to the tab_display string
+/// TODO: support multiple notes per beat
+/// @param col column to write to
+/// @param beat beat to write
+esp_err_t write_tab_beat(int col, const beat_t *beat)
+{
+    // clear current targetted beat
+    for(int row = 0; row < DISPLAY_TAB_STRINGS; row++){
+        memset(&tab_display[row][col*DISPLAY_TAB_CELL], '-', DISPLAY_TAB_CELL);
+    }
+
+    // check if beat is skipped
+    if(beat == NULL || beat->notes == NULL){
+        return ESP_OK; // skip beat
+    }
+
+    // Add the note to the string array. Note that the note->string index should be reversed since guitar tabs show high e string on top
+    const note_t *note = &beat->notes[0];
+
+    // check for invalid frets/strings
+    if (note->string > DISPLAY_TAB_STRINGS || note->fret > 24) return ESP_OK;
+
+    char cell[8]; // buffer to print string
+    if(note->fret < 10)         snprintf(cell, sizeof(cell), "-%u-", note->fret);   // write to the buffer
+    else if(note->fret > 24)    snprintf(cell, sizeof(cell), "---");    // handle null and invalid frets
+    else                        snprintf(cell, sizeof(cell), "-%u", note->fret);    // Handle frets > 10 
+    int row_idx = DISPLAY_TAB_STRINGS - 1 - note->string;   // row index - flip it around (low E is displayed on bottom)
+    int col_idx = col * DISPLAY_TAB_CELL;                   // column index - account for cell size ('-x-')
+    memcpy(&tab_display[row_idx][col_idx], cell, DISPLAY_TAB_CELL); // copy the value into the string array
+
+    // TODO: support multiple notes in a beat Loop through each row - write the beat at the column location. 
+
+    return ESP_OK;
+}
+
+
+/// @brief Scroll the tab (pop the first column and add a new column at the end)
+/// @param beat the beat to add
+/// @return 
+esp_err_t scroll_tab(const beat_t *beat)
+{
+    // For each row - move column 
+    for(int row = 0; row < DISPLAY_TAB_STRINGS; row++){
+        // memset - move chars from source (current positions) to dest (curent position shifted by 3 spaces)
+        memmove(tab_display[row], tab_display[row] + DISPLAY_TAB_CELL, DISPLAY_TAB_COLS - DISPLAY_TAB_CELL); // move tab_display pointer 3 spaces, copy whole row skipping first column 
+    }
+
+    // add new beat to end of string
+    write_tab_beat(DISPLAY_TAB_BEATS - 1, beat);
+
+    return ESP_OK;
+}
+
 
 
 /// @brief Create the guitar tab struct, ensuring enough memory allocated for the beats
@@ -270,15 +453,15 @@ int get_tab_beat_count(jparse_ctx_t *jctx)
         if (json_obj_get_array(jctx, tab_measures_prop, &measure_count) == OS_SUCCESS) {
             /* Initialize the guitar tab object */
             if(measure_count > 0){
-                for(int i = 0; i < measure_count; i++){
+                for(int m = 0; m < measure_count; m++){
                     // Get the measure object
-                    if (json_arr_get_object(jctx, i) == OS_SUCCESS){
+                    if (json_arr_get_object(jctx, m) == OS_SUCCESS){
                         // Get the measure beats array
                         if(json_obj_get_array(jctx, tab_beats_prop, &n_measure_beats) == OS_SUCCESS) {
                             if(n_measure_beats > 0)
                             {
                                 // Loop through each beat of the measure
-                                for(int j = 0; j < n_measure_beats; j++){
+                                for(int b = 0; b < n_measure_beats; b++){
                                     // printf("beat[%d/%d]\n", j, n_measure_beats);
                                     beat_count++; // increment the beat count
                                 }
@@ -326,40 +509,40 @@ esp_err_t read_tab_notes(jparse_ctx_t *jctx, int n_beats)
 		
         // Read the measures
         if (json_obj_get_array(jctx, tab_measures_prop, &measure_count) == OS_SUCCESS) {
-            printf("%d measures\n", measure_count);
+            ESP_LOGI(GB_TAG, "%d measures\n", measure_count);
             /* Initialize the guitar tab object */
             if(measure_count > 0){
-                for(int i = 0; i < measure_count; i++){
+                for(int m = 0; m < measure_count; m++){
                     // Get the measure object
-                    if (json_arr_get_object(jctx, i) == OS_SUCCESS){
+                    if (json_arr_get_object(jctx, m) == OS_SUCCESS){
 
                         // Get the measure beats array
                         if(json_obj_get_array(jctx, tab_beats_prop, &n_measure_beats) == OS_SUCCESS) {
-                            ESP_LOGI(GB_TAG, "measure[%d/%d] has %d beats", i, measure_count, n_measure_beats);
+                            ESP_LOGI(GB_TAG, "measure[%d/%d] has %d beats", m, measure_count, n_measure_beats);
 
                             if(n_measure_beats > 0)
                             {
                                 // Loop through each beat of the measure
-                                for(int j = 0; j < n_measure_beats; j++){
+                                for(int b = 0; b < n_measure_beats; b++){
                                     // ESP_LOGI(GB_TAG, "beat[%d/%d]\n", j, n_measure_beats);
 
                                     // Get the note
-                                    if (json_arr_get_object(jctx, j) == OS_SUCCESS){
+                                    if (json_arr_get_object(jctx, b) == OS_SUCCESS){
 
                                         // Initialize the beat
-                                        int n_notes = 1; // TODO: hardcoded
-                                        // tab->beats[beat_count].n_notes = n_notes;
+                                        int n_notes = 1; // TODO: hardcoded - currently only support 1 note per beat
                                         tab->beats[beat_count].n_notes = n_notes;
                                         tab->beats[beat_count].num = beat_count;
-                                        tab->beats[i].notes = calloc(1, sizeof(note_t) * n_notes);
+                                        tab->beats[beat_count].notes = calloc(1, sizeof(note_t) * n_notes);
+                                        tab->beats[beat_count].measure = m;
 
-                                        if (json_obj_get_int(jctx, string_prop, &string) == OS_SUCCESS) tab->beats[i].notes[0].string = string;
-                                        else tab->beats[i].notes[0].string = STRING_FRET_VALUE_NULL; // Set to 255 (null)
+                                        if (json_obj_get_int(jctx, string_prop, &string) == OS_SUCCESS) tab->beats[beat_count].notes[0].string = string;
+                                        else tab->beats[beat_count].notes[0].string = STRING_FRET_VALUE_NULL; // Set to 255 (null)
 
-                                        if (json_obj_get_int(jctx, fret_prop, &fret) == OS_SUCCESS) tab->beats[i].notes[0].fret = fret;
-                                        else tab->beats[i].notes[0].fret = STRING_FRET_VALUE_NULL; // Set to 255 (null)
+                                        if (json_obj_get_int(jctx, fret_prop, &fret) == OS_SUCCESS) tab->beats[beat_count].notes[0].fret = fret;
+                                        else tab->beats[beat_count].notes[0].fret = STRING_FRET_VALUE_NULL; // Set to 255 (null)
 
-                                        ESP_LOGI(GB_TAG, "Beat[%d/%d]: string %d, fret %d", beat_count, n_beats, tab->beats[i].notes[0].string, tab->beats[i].notes[0].fret);
+                                        ESP_LOGI(GB_TAG, "Beat[%d/%d]: string %d, fret %d", beat_count, n_beats, tab->beats[beat_count].notes[0].string, tab->beats[beat_count].notes[0].fret);
 
                                         json_arr_leave_object(jctx);
                                     } 
@@ -653,4 +836,6 @@ uint8_t get_fret_count()
 esp_err_t reset_tab()
 {
     free(tab);
+    // free(tab_display);
+    return ESP_OK;
 }

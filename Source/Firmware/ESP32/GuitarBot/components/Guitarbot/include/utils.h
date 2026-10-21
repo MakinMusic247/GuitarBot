@@ -6,12 +6,12 @@
 #ifndef __UTILS_H__
 #define __UTILS_H__
 
+#pragma once
 #include <stdio.h>
 #include <string.h>
 #include "json_parser.h"
 #include <esp_err.h>
 #include "esp_log.h"
-#include "Guitarbot.h"
 
 
 #define json_test_str	"{\n\"str_val\" :    \"JSON Parser\",\n" \
@@ -26,6 +26,8 @@
 			"\"int_64\":109174583252}"
 
 
+
+float bpm_to_ms(int bpm);
 
 // guitar_tab_t *guitar_tab_create(const char *name, uint16_t tempo, size_t n_beats);
 

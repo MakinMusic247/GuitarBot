@@ -326,9 +326,7 @@ esp_err_t guitar_tab_stop()
 /// Output structure example:
 /// -1--0--0--0--0--0-\n
 /// -0--1--0--0--0--0-\n
-/// -0--0--1--0--0--0-\n
-/// -0--0--0--1--0--0-\n
-/// -0--0--0--0--1--0-\n
+/// ...
 /// -0--0--0--0--0--1-\0
 /// @param tab the guitar tab to convert
 /// @param out_str output string

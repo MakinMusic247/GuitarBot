@@ -154,6 +154,7 @@ bool setup_complete();
 uint8_t get_fret_count();
 esp_err_t reset_tab();
 
+servo_t *get_servos(void);
 
 
 #endif

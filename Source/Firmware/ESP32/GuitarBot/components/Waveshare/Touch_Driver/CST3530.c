@@ -367,18 +367,19 @@ esp_err_t TOUCH2_Init(i2c_master_bus_handle_t i2c_bus, esp_lcd_touch_handle_t *o
     );
 
     esp_lcd_touch_config_t tp_cfg = {
-        .x_max = EXAMPLE_LCD_V_RES,
-        .y_max = EXAMPLE_LCD_H_RES,
+        .x_max = EXAMPLE_LCD_H_RES,
+        .y_max = EXAMPLE_LCD_V_RES,
         .rst_gpio_num = I2C_Touch_RST_IO,
         .int_gpio_num = I2C_Touch_INT_IO,
+        .interrupt_callback = NULL,
         .levels = {
             .reset = 0,
             .interrupt = 0,
         },
         .flags = {
-            .swap_xy = 0,
+            .swap_xy = 1, // landscape orientation
             .mirror_x = 0,
-            .mirror_y = 0,
+            .mirror_y = 1,
         },
     };
 
@@ -395,6 +396,8 @@ esp_err_t TOUCH2_Init(i2c_master_bus_handle_t i2c_bus, esp_lcd_touch_handle_t *o
         TAG,
         "Initialize touch controller failed"
     );
+
+    local_tp->config.int_gpio_num = GPIO_NUM_NC;
 
     *out_tp = local_tp;
     return ESP_OK;

@@ -1,146 +1,144 @@
+/*
+    Main home screen of GuitarBot.
+    Buttons navigate to different screens (e.g. tab explorer, settings, play mode, etc)
+    References:
+        https://lvgl.io/docs/open/common-widget-features/screens
+*/
+
+
 #include "UI_main.h"
-#include <demos/lv_demos.h>
-#include <demos/music/lv_demo_music.h>
 #include <lvgl.h>
-#include "tablature_view.h"
-#include "settings_view.h"
-#include "settings_page.h"
 
 
 
-/**********************
- *      TYPEDEFS
- **********************/
-typedef enum {
-    DISP_SMALL,
-    DISP_MEDIUM,
-    DISP_LARGE,
-} disp_size_t;
-
-/**********************
- *  STATIC PROTOTYPES
- **********************/
-static void Tabviewer_create(lv_obj_t * parent, servo_t servos[]); // Guitar tablature viewer page
-static void Settings_create(lv_obj_t * parent, servo_t servos[]);  // Settings page
-
-// static void ta_event_cb(lv_event_t * e);
-// void example1_increase_lvgl_tick(lv_timer_t * t);
-/**********************
- *  STATIC VARIABLES
- **********************/
-static disp_size_t disp_size;
-
-static lv_obj_t * tv;
-lv_style_t style_text_muted;
-lv_style_t style_title;
-static lv_style_t style_icon;
-static lv_style_t style_bullet;
+typedef struct {
+    void *im_src;
+    char *text;
+    lv_palette_t colour;
+} menu_button_t;
 
 
-static const lv_font_t * font_large;
-static const lv_font_t * font_normal;
-
-// static lv_timer_t * auto_step_timer;
-static lv_color_t original_screen_bg_color;
-
-// static lv_timer_t * meter2_timer;
-
-// lv_obj_t * SD_Size;
-// lv_obj_t * FlashSize;
-// lv_obj_t * Board_angle;
-// lv_obj_t * Backlight_slider;
+void set_dark_theme();
+void set_theme();
+void create_grid(menu_button_t *buttons);
 
 
 
-void ui_init(servo_t servos[]){
+static lv_obj_t * screen_home = NULL;
+static lv_obj_t * screen_settings = NULL;
 
-  disp_size = DISP_SMALL;                            
 
-  font_large = LV_FONT_DEFAULT;                             
-  font_normal = LV_FONT_DEFAULT;                         
-  
-  lv_coord_t tab_h;
-  tab_h = 45;
-  #if LV_FONT_MONTSERRAT_18
-    font_large     = &lv_font_montserrat_18;
-  #else
-    LV_LOG_WARN("LV_FONT_MONTSERRAT_18 is not enabled for the widgets demo. Using LV_FONT_DEFAULT instead.");
-  #endif
-  #if LV_FONT_MONTSERRAT_12
-    font_normal    = &lv_font_montserrat_12;
-  #else
-    LV_LOG_WARN("LV_FONT_MONTSERRAT_12 is not enabled for the widgets demo. Using LV_FONT_DEFAULT instead.");
-  #endif
-  
-  lv_style_init(&style_text_muted);
-  lv_style_set_text_opa(&style_text_muted, LV_OPA_90);
 
-  lv_style_init(&style_title);
-  lv_style_set_text_font(&style_title, font_large);
+// Create the initial home page
+void ui_init(){
 
-  lv_style_init(&style_icon);
-  lv_style_set_text_color(&style_icon, lv_theme_get_color_primary(NULL));
-  lv_style_set_text_font(&style_icon, font_large);
+    menu_button_t buttons[] = {
+        {LV_SYMBOL_AUDIO, "My Tabs", LV_PALETTE_BLUE},
+        {LV_SYMBOL_PLAY, "Play", LV_PALETTE_RED},
+        {LV_SYMBOL_SETTINGS, "Settings", LV_PALETTE_YELLOW},
+        {LV_SYMBOL_EDIT, "Create", LV_PALETTE_GREEN}
+    };
 
-  lv_style_init(&style_bullet);
-  lv_style_set_border_width(&style_bullet, 0);
-  lv_style_set_radius(&style_bullet, LV_RADIUS_CIRCLE);
+    lv_display_t * disp = lv_display_get_default();
+    screen_home = lv_display_get_screen_active(disp);
 
-  tv = lv_tabview_create(lv_scr_act(), LV_DIR_BOTTOM, tab_h);
+    set_theme();
+    create_grid(buttons);
 
-  lv_obj_set_style_text_font(lv_scr_act(), font_normal, 0);
-
-  lv_obj_t * t1 = lv_tabview_add_tab(tv, "My Tabs");
-  lv_obj_t * t2 = lv_tabview_add_tab(tv, "Settings");
-
-  Tabviewer_create(t1, servos);
-  Settings_create(t2, servos);
-  
+    screen_settings = _lv_settings_page_create(screen_home); // create the settings page
 }
 
 
-/// @brief Create the guitar tab view page
-/// @param parent 
-static void Tabviewer_create(lv_obj_t * parent, servo_t servos[])
+static void tabs_btn_cb(lv_event_t * e)
 {
-    original_screen_bg_color = lv_obj_get_style_bg_color(parent, 0);
-    lv_obj_set_style_bg_color(parent, lv_color_hex(0x343247), 0);
+    LV_UNUSED(e);
+    ESP_LOGI("UI", "My Tabs button clicked");
+    lv_screen_load(screen_settings);
+}
+
+static void play_btn_cb(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    ESP_LOGI("UI", "Play button clicked");
+    lv_screen_load(screen_settings);
+}
+
+static void settings_btn_cb(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    ESP_LOGI("UI", "Settings button clicked");
+    lv_screen_load(screen_settings);
+}
+
+static void create_btn_cb(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    ESP_LOGI("UI", "Create button clicked");
+    lv_screen_load(screen_settings);
+}
+
+
+
+/// @brief Create the main grid for the home screen
+/// @param  
+void create_grid(menu_button_t *buttons)
+{
+    static int32_t col_dsc[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static int32_t row_dsc[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+
+    lv_obj_t * grid = lv_obj_create(lv_screen_active()); 
+    lv_obj_set_size(grid, lv_pct(100), lv_pct(100));
+    lv_obj_set_layout(grid, LV_LAYOUT_GRID);
+    lv_obj_set_grid_dsc_array(grid, col_dsc, row_dsc);
     
-    _lv_tablature_view_create(parent);
+    lv_obj_set_style_pad_all(grid, 0, 0);
+    lv_obj_set_style_border_width(grid, 0, 0);
+    lv_obj_set_style_pad_row(grid, 4, 0);
+    lv_obj_set_style_pad_column(grid, 4, 0);
+    lv_obj_remove_flag(grid, LV_OBJ_FLAG_SCROLLABLE);
+    // lv_obj_add_style(grid, &main_theme, 0);
+
+    // Create the grid cells and buttons with callbacks 
+    lv_event_cb_t cbs[4] = { tabs_btn_cb, play_btn_cb, settings_btn_cb, create_btn_cb };
+
+    for(int i = 0; i < 4; i++) {
+        lv_obj_t * cell = add_grid_cell(grid, i % 2, i / 2); // create the grid cell
+        lv_obj_t * btn = create_icon_text_button(cell, buttons[i].im_src, buttons[i].text, buttons[i].colour, LV_FLEX_FLOW_COLUMN, true); // create the menu button in the cell
+        lv_obj_add_event_cb(btn, cbs[i], LV_EVENT_CLICKED, NULL);
+    }
+
+
+    lv_obj_set_style_bg_color(lv_screen_active(), lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(grid, LV_OPA_TRANSP, 0);
+}
+
+/********************************************************************************************************/
+// Themes
+// https://lvgl.io/docs/open/common-widget-features/styles/themes
+
+
+void set_theme() {
+    lv_display_t * display = lv_display_get_default();
+
+    lv_theme_t * th = lv_theme_default_init(display,                 /* Use DPI, size, etc. from this display */
+                                        lv_palette_main(LV_PALETTE_BLUE),   /* Primary and secondary palette */
+                                        lv_palette_main(LV_PALETTE_CYAN),
+                                        true,                   /* Dark theme?  False = light theme. */
+                                        &lv_font_montserrat_14);
+    lv_display_set_theme(display, th); /* Assign theme to display */
 }
 
 
-/// @brief Create the settings page
-/// @param parent 
-static void Settings_create(lv_obj_t * parent, servo_t servos[])
-{
-  original_screen_bg_color = lv_obj_get_style_bg_color(parent, 0);
-  lv_obj_set_style_bg_color(parent, lv_color_hex(0x343247), 0);
 
-  // _lv_settings_view_create(parent, servos);
-  _lv_settings_page_create(parent, servos);
+
+/********************************************************************************************************/
+// Utils
+
+void test() {
+    // initial screen setup
+    lv_obj_t *scr = lv_screen_active();
+    lv_obj_clean(scr); // clean the screen
+    lv_obj_set_style_bg_color(lv_screen_active(), lv_color_black(), 0);
+    lv_refr_now(NULL);
 }
 
-
-
-
-// void Backlight_adjustment_event_cb(lv_event_t * e) {
-//   uint8_t Backlight = lv_slider_get_value(lv_event_get_target(e));  
-//   if (Backlight <= Backlight_MAX)  {
-//     lv_slider_set_value(Backlight_slider, Backlight, LV_ANIM_ON); 
-//     LCD_Backlight = Backlight;
-//     LVGL_Backlight_adjustment(Backlight);
-//   }
-//   else
-//     printf("Volume out of range: %d\n", Backlight);
-
-// }
-
-
-// static void ta_event_cb(lv_event_t * e)
-// {
-// }
-
-// void LVGL_Backlight_adjustment(uint8_t Backlight) {
-//   Set_Backlight(Backlight);                                 
-// }

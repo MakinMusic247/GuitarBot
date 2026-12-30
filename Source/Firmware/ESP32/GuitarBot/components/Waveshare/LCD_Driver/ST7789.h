@@ -17,6 +17,7 @@
 // #include "CST328.h"
 #include "CST3530.h"
 #include "LVGL_Driver.h"
+#include "display_types.h"
 // LCD SPI GPIO
 // Using SPI2 
 #define LCD_HOST  SPI3_HOST
@@ -51,6 +52,9 @@
 #define LEDC_MAX_Duty          ((1 << LEDC_ResolutionRatio) - 1)
 #define Backlight_MAX   100      
 
+
+
+
 extern esp_lcd_panel_handle_t panel_handle;
 extern esp_lcd_touch_handle_t tp;
 extern uint8_t LCD_Backlight;
@@ -58,5 +62,8 @@ extern uint8_t LCD_Backlight;
 
 void Backlight_Init(void);                             // Initialize the LCD backlight, which has been called in the LCD_Init function, ignore it                                                         
 void Set_Backlight(uint8_t Light);                   // Call this function to adjust the brightness of the backlight. The value of the parameter Light ranges from 0 to 100
+void Clear_Screen();
+void touch_debug_task(void *arg);
 
-void LCD_Init(void);                     // Call this function to initialize the screen (must be called in the main function) !!!!!
+// void LCD_Init(void);                     // Call this function to initialize the screen (must be called in the main function) !!!!!
+void LCD_Init(display_handle_t *display_handle);

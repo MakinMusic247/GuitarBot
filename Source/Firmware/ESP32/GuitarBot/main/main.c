@@ -27,15 +27,15 @@ SemaphoreHandle_t lvgl_mutex;
 
 /// @brief Main task for the LVGL/Waveshare display 
 /// @param arg 
-void lvgl_task(void *arg)
-{
-    while (1) {
-        xSemaphoreTake(lvgl_mutex, portMAX_DELAY);
-        uint32_t delay_ms = lv_timer_handler();
-        xSemaphoreGive(lvgl_mutex);
-        vTaskDelay(pdMS_TO_TICKS(delay_ms));
-    }
-}
+// void lvgl_task(void *arg)
+// {
+//     while (1) {
+//         xSemaphoreTake(lvgl_mutex, portMAX_DELAY);
+//         uint32_t delay_ms = lv_timer_handler();
+//         xSemaphoreGive(lvgl_mutex);
+//         vTaskDelay(pdMS_TO_TICKS(delay_ms));
+//     }
+// }
 
 
 /// @brief Initialize the Waveshare LCD and peripherals
@@ -128,18 +128,33 @@ esp_err_t setup()
 }
 
 
+display_handle_t disp_handle;
+
 /// @brief Setup the UI
 /// @return 
 esp_err_t setupUI()
 {
     Waveshare_Driver_Init();
     SD_Init();
-    LCD_Init();
-    LVGL_Init();   // returns the screen object
-    // ui_init(servos, sizeof(servos) / sizeof(servos[0]));
-    ui_init(servos); // create the screen
 
-    lvgl_mutex = xSemaphoreCreateMutex(); // Ensures that only 1 task accesses the resources at a time
+    LCD_Init(&disp_handle);
+    LVGL_Init(&disp_handle);   // returns the screen object
+
+    // xTaskCreate(touch_debug_task, "touch_dbg", 4096, disp_handle.touch, 3, NULL);
+
+    // From esp_lvgl_port component documentation: "Every LVGL calls must be protected with these lock/unlock commands"
+    if(!lvgl_port_lock(0)) {
+        ESP_LOGE(MAIN_TAG, "Could not take LVGL lock");
+        return ESP_FAIL;
+    }
+    
+    ui_init(); // create the screen
+
+    lvgl_port_unlock();
+
+    Set_Backlight(LCD_Backlight); 
+
+    // lvgl_mutex = xSemaphoreCreateMutex(); // Ensures that only 1 task accesses the resources at a time
 
     return ESP_OK;
 }
@@ -152,7 +167,7 @@ void setup_ui_task(void *arg)
     esp_err_t err = setupUI();
     if(err != ESP_OK) ESP_LOGE(MAIN_TAG, "UI setup failed: %s", esp_err_to_name(err));
 
-    xTaskCreatePinnedToCore(lvgl_task, "lvgl_task", 8192, NULL, 5, NULL, 1); // pin to core 1
+    // xTaskCreatePinnedToCore(lvgl_task, "lvgl_task", 8192, NULL, 5, NULL, 1); // pin to core 1
     vTaskDelete(NULL);
 }
 

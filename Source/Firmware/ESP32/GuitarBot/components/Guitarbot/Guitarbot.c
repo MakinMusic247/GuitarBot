@@ -837,3 +837,15 @@ esp_err_t reset_tab()
     // free(tab_display);
     return ESP_OK;
 }
+
+
+
+/// @brief Get the initialized servos array
+/// @param  
+/// @return 
+servo_t *get_servos(void)
+{
+    return servos_arr;
+}
+
+

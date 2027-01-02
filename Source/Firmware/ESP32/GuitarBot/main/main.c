@@ -149,6 +149,7 @@ esp_err_t setupUI()
     }
     
     ui_init(); // create the screen
+    ui_theme_init();
 
     lvgl_port_unlock();
 

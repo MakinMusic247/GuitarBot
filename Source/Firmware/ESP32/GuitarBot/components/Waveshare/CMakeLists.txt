@@ -9,7 +9,11 @@ idf_component_register(
                               "./LVGL_Driver/LVGL_Driver.c"
                               "./LVGL_UI/UI_main.c"
                               "./LVGL_UI/settings_view.c"
+                              "./LVGL_UI/fretboard_view.c"
+                              "./LVGL_UI/tab_explorer_view.c"
+                              "./LVGL_UI/tab_player_view.c"
                               "./LVGL_UI/components.c"
+                              "./LVGL_UI/theme.c"
                               "./SD_Card/SD_MMC.c" 
                               "./PWR_Key/PWR_Key.c"
 

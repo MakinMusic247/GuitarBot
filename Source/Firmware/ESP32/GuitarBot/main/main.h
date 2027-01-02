@@ -21,6 +21,7 @@
 #include "ST7789.h"
 #include "SD_MMC.h"
 #include "ui_main.h"
+#include "theme.h"
 #include "display_types.h"
 #include "esp_lvgl_port.h"
 

@@ -21,6 +21,7 @@ typedef struct {
     lv_obj_t *view; // main view
     lv_obj_t *angle_label;
     lv_obj_t *arc;
+    lv_subject_t *subject_value;
     uint8_t servo_channel;
 } servo_settings_t;
 

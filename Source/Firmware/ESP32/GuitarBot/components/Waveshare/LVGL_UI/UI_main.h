@@ -8,6 +8,8 @@
 #include "Servo.h"
 
 #include "settings_view.h"
+#include "fretboard_view.h"
+#include "tab_explorer_view.h"
 #include "components.h"
 
 void ui_init();

@@ -46,7 +46,7 @@ esp_err_t LVGL_Init(display_handle_t *display_handle)
         .flags = {
             .buff_spiram = true,
             .buff_dma = false,
-            .swap_bytes = true,
+            .swap_bytes = false,
         }
     };
     disp = lvgl_port_add_disp(&disp_cfg);
